@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ride App</title>
+
+  <!-- Leaflet Maps — Free, no API key -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Socket.io — Real time -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      background: #1a1a2e;
+      color: white;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .topbar h1 { font-size: 18px; }
+    .topbar span { font-size: 13px; color: #aaa; }
+
+    /* ── ROLE SELECTION ── */
+    #role-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 30px;
+    }
+    #role-screen h2 {
+      font-size: 22px;
+      color: #1a1a2e;
+      text-align: center;
+    }
+    #role-screen p {
+      font-size: 14px;
+      color: #666;
+      text-align: center;
+    }
+    .role-buttons {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      max-width: 400px;
+    }
+    .role-btn {
+      flex: 1;
+      padding: 20px;
+      border-radius: 16px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.2s;
+    }
+    .role-btn span.icon { font-size: 36px; }
+    .btn-customer {
+      background: #e8f4fd;
+      color: #1565c0;
+      border: 2px solid #1565c0;
+    }
+    .btn-driver {
+      background: #e8f5e9;
+      color: #2e7d32;
+      border: 2px solid #2e7d32;
+    }
+    .role-btn:hover { transform: scale(1.03); }
+
+    /* ── NAME INPUT ── */
+    #name-screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 30px;
+    }
+    #name-screen h2 { font-size: 20px; color: #1a1a2e; }
+    #name-screen input {
+      width: 100%;
+      max-width: 380px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 2px solid #ddd;
+      font-size: 15px;
+      outline: none;
+    }
+    #name-screen input:focus { border-color: #1565c0; }
+    #name-screen button {
+      width: 100%;
+      max-width: 380px;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #1a1a2e;
+      color: white;
+      transition: all 0.2s;
+    }
+    #name-screen button:hover { background: #16213e; }
+
+    /* ── MAIN APP ── */
+    #app-screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+    }
+
+    /* ── MAP ── */
+    #map {
+      flex: 1;
+      min-height: 320px;
+    }
+
+    /* ── BOTTOM PANEL ── */
+    .bottom-panel {
+      background: white;
+      padding: 16px;
+      border-top: 1px solid #eee;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .status-text {
+      font-size: 13px;
+      color: #666;
+      text-align: center;
+    }
+    .action-btn {
+      width: 100%;
+      padding: 15px;
+      border-radius: 14px;
+      border: none;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-go {
+      background: #2e7d32;
+      color: white;
+    }
+    .btn-stop {
+      background: #c62828;
+      color: white;
+    }
+    .btn-go:hover { background: #1b5e20; }
+    .btn-stop:hover { background: #b71c1c; }
+
+    /* ── NEARBY LIST ── */
+    .nearby-list {
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .nearby-card {
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .card-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .avatar-green { background: #e8f5e9; color: #2e7d32; }
+    .avatar-blue  { background: #e8f4fd; color: #1565c0; }
+    .card-info { flex: 1; }
+    .card-name { font-size: 13px; font-weight: 600; color: #1a1a2e; }
+    .card-sub  { font-size: 11px; color: #888; margin-top: 2px; }
+    .card-action {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-book   { background: #e8f4fd; color: #1565c0; }
+    .btn-accept { background: #e8f5e9; color: #2e7d32; }
+
+    /* ── CHAT ── */
+    #chat-box {
+      display: none;
+      flex-direction: column;
+      background: white;
+      border-top: 1px solid #eee;
+      max-height: 220px;
+    }
+    .chat-header {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #1a1a2e;
+      color: white;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 120px;
+    }
+    .msg {
+      padding: 7px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      max-width: 75%;
+    }
+    .msg-sent     { background: #1a1a2e; color: white; align-self: flex-end; }
+    .msg-received { background: #f0f0f0; color: #333; align-self: flex-start; }
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      padding: 8px 14px;
+      border-top: 1px solid #f0f0f0;
+    }
+    .chat-input-row input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      font-size: 13px;
+      outline: none;
+    }
+    .chat-input-row button {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: none;
+      background: #1a1a2e;
+      color: white;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .badge {
+      display: inline-block;
+      background: #ff5722;
+      color: white;
+      border-radius: 20px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── TOP BAR ── -->
+<div class="topbar">
+  <h1>🚗 RideApp</h1>
+  <span id="topbar-status">Welcome</span>
+</div>
+
+<!-- ── SCREEN 1: CHOOSE ROLE ── -->
+<div id="role-screen">
+  <h2>Welcome to RideApp</h2>
+  <p>Are you looking for a ride or ready to drive?</p>
+  <div class="role-buttons">
+    <button class="role-btn btn-customer" onclick="selectRole('customer')">
+      <span class="icon">🧍</span>
+      I need a Ride
+    </button>
+    <button class="role-btn btn-driver" onclick="selectRole('driver')">
+      <span class="icon">🚗</span>
+      I am a Driver
+    </button>
+  </div>
+</div>
+
+<!-- ── SCREEN 2: ENTER NAME ── -->
+<div id="name-screen">
+  <h2 id="name-title">Enter your name</h2>
+  <input type="text" id="name-input" placeholder="Your full name" />
+  <input type="text" id="vehicle-input" placeholder="Vehicle (e.g. Swift Dzire)" style="display:none; margin-top:8px;" />
+  <button onclick="enterApp()">Continue →</button>
+</div>
+
+<!-- ── SCREEN 3: MAIN APP ── -->
+<div id="app-screen">
+
+  <!-- Map -->
+  <div id="map"></div>
+
+  <!-- Chat Box -->
+  <div id="chat-box">
+    <div class="chat-header">
+      <span>💬 Chat</span>
+      <span id="chat-with">—</span>
+    </div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-input-row">
+      <input type="text" id="chat-input" placeholder="Type a message..." />
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- Bottom Panel -->
+  <div class="bottom-panel">
+    <div class="status-text" id="status-text">Tap the button to get started</div>
+
+    <!-- Action Button -->
+    <button class="action-btn btn-go" id="action-btn" onclick="toggleActive()">
+      🚗 Go Online
+    </button>
+
+    <!-- Nearby List -->
+    <div class="nearby-list" id="nearby-list"></div>
+  </div>
+
+</div>
+
+<script>
+// ── SOCKET CONNECTION ──
+const socket = io();
+
+// ── STATE ──
+let currentRole    = null;
+let currentName    = null;
+let currentVehicle = null;
+let isActive       = false;
+let myLat          = 28.6139;
+let myLng          = 77.2090;
+let map, myMarker;
+let nearbyMarkers  = {};
+let activeRide     = null; // { driverId or customerId }
+
+// ── ROLE SELECTION ──
+function selectRole(role) {
+  currentRole = role;
+  document.getElementById('role-screen').style.display = 'none';
+  document.getElementById('name-screen').style.display = 'flex';
+  document.getElementById('name-title').textContent =
+    role === 'driver' ? 'Enter your details' : 'Enter your name';
+  if (role === 'driver') {
+    document.getElementById('vehicle-input').style.display = 'block';
+  }
+}
+
+// ── ENTER APP ──
+function enterApp() {
+  const name    = document.getElementById('name-input').value.trim();
+  const vehicle = document.getElementById('vehicle-input').value.trim();
+  if (!name) { alert('Please enter your name'); return; }
+  if (currentRole === 'driver' && !vehicle) { alert('Please enter your vehicle'); return; }
+  currentName    = name;
+  currentVehicle = vehicle;
+
+  // Show app screen
+  document.getElementById('name-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display  = 'flex';
+
+  // Update UI for role
+  document.getElementById('topbar-status').textContent = `${name} · ${currentRole}`;
+  document.getElementById('action-btn').textContent =
+    currentRole === 'driver' ? '🟢 Go Online' : '🔍 Find a Ride';
+  document.getElementById('status-text').textContent =
+    currentRole === 'driver'
+      ? 'Tap to go online and receive ride requests'
+      : 'Tap to find drivers near you';
+
+  initMap();
+  getLocation();
+}
+
+// ── INIT MAP ──
+function initMap() {
+  map = L.map('map').setView([myLat, myLng], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+}
+
+// ── GET REAL LOCATION ──
+function getLocation() {
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(
+      (pos) => {
+        myLat = pos.coords.latitude;
+        myLng = pos.coords.longitude;
+        updateMyMarker();
+        if (isActive && currentRole === 'driver') {
+          socket.emit('driver:locationUpdate', { lat: myLat, lng: myLng });
+        }
+      },
+      () => {
+        // Location denied — use Delhi as default
+        updateMyMarker();
+      }
+    );
+  } else {
+    updateMyMarker();
+  }
+}
+
+// ── UPDATE MY MARKER ON MAP ──
+function updateMyMarker() {
+  const color  = currentRole === 'driver' ? '#2e7d32' : '#1565c0';
+  const label  = currentRole === 'driver' ? '🚗' : '🧍';
+  const icon   = L.divIcon({
+    className: '',
+    html: `<div style="background:${color};color:white;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:18px;border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3)">${label}</div>`,
+    iconSize: [36, 36], iconAnchor: [18, 18]
+  });
+  if (myMarker) {
+    myMarker.setLatLng([myLat, myLng]);
+  } else {
+    myMarker = L.marker([myLat, myLng], { icon })
+      .addTo(map)
+      .bindPopup(`<b>${currentName}</b> (You)`);
+  }
+  map.setView([myLat, myLng], 15);
+}
+
+// ── TOGGLE ACTIVE ──
+function toggleActive() {
+  isActive = !isActive;
+  const btn = document.getElementById('action-btn');
+
+  if (isActive) {
+    btn.textContent = currentRole === 'driver' ? '🔴 Go Offline' : '❌ Cancel';
+    btn.className   = 'action-btn btn-stop';
+    document.getElementById('status-text').textContent =
+      currentRole === 'driver' ? 'You are online — waiting for ride requests' : 'Looking for drivers nearby...';
+
+    if (currentRole === 'driver') {
+      socket.emit('driver:goOnline', {
+        name: currentName, vehicle: currentVehicle,
+        lat: myLat, lng: myLng, rating: 4.8
+      });
+    } else {
+      socket.emit('customer:needRide', {
+        name: currentName,
+        lat: myLat, lng: myLng,
+        pickup: 'My Location', drop: 'Destination'
+      });
+    }
+  } else {
+    btn.textContent = currentRole === 'driver' ? '🟢 Go Online' : '🔍 Find a Ride';
+    btn.className   = 'action-btn btn-go';
+    document.getElementById('status-text').textContent =
+      currentRole === 'driver' ? 'You are offline' : 'Tap to find a ride';
+    document.getElementById('nearby-list').innerHTML = '';
+    clearNearbyMarkers();
+
+    if (currentRole === 'driver') socket.emit('driver:goOffline');
+    else socket.emit('customer:cancel');
+  }
+}
+
+// ── CLEAR MARKERS ──
+function clearNearbyMarkers() {
+  Object.values(nearbyMarkers).forEach(m => map.removeLayer(m));
+  nearbyMarkers = {};
+}
+
+// ── SHOW NEARBY MARKER ON MAP ──
+function addNearbyMarker(person, type) {
+  const color = type === 'driver' ? '#2e7d32' : '#1565c0';
+  const emoji = type === 'driver' ? '🚗' : '🧍';
+  const icon  = L.divIcon({
+    className: '',
+    html: `<div style="background:${color};color:white;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.25)">${emoji}</div>`,
+    iconSize: [32, 32], iconAnchor: [16, 16]
+  });
+  if (nearbyMarkers[person.id]) {
+    nearbyMarkers[person.id].setLatLng([person.lat, person.lng]);
+  } else {
+    nearbyMarkers[person.id] = L.marker([person.lat, person.lng], { icon })
+      .addTo(map)
+      .bindPopup(`<b>${person.name}</b>`);
+  }
+}
+
+// ── CALCULATE DISTANCE (Haversine) ──
+function getDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) ** 2 +
+            Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) *
+            Math.sin(dLng/2) ** 2;
+  return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1);
+}
+
+// ── RENDER NEARBY LIST ──
+function renderList(people, type) {
+  if (!isActive) return;
+  const list = document.getElementById('nearby-list');
+  list.innerHTML = '';
+  clearNearbyMarkers();
+
+  if (people.length === 0) {
+    list.innerHTML = `<div style="text-align:center;color:#aaa;font-size:13px;padding:10px">No ${type}s nearby yet...</div>`;
+    return;
+  }
+
+  people.forEach(person => {
+    const dist = getDistance(myLat, myLng, person.lat, person.lng);
+    addNearbyMarker(person, type);
+
+    const card = document.createElement('div');
+    card.className = 'nearby-card';
+    card.innerHTML = `
+      <div class="card-avatar ${type === 'driver' ? 'avatar-green' : 'avatar-blue'}">
+        ${person.name.split(' ').map(w => w[0]).join('')}
+      </div>
+      <div class="card-info">
+        <div class="card-name">${person.name}</div>
+        <div class="card-sub">${type === 'driver' ? person.vehicle + ' · ⭐' + person.rating : person.pickup + ' → ' + person.drop}</div>
+      </div>
+      <span style="font-size:12px;color:#888;margin-right:6px">${dist} km</span>
+      <button class="card-action ${type === 'driver' ? 'btn-book' : 'btn-accept'}"
+        onclick="startRide('${person.id}', '${person.name}')">
+        ${type === 'driver' ? 'Book' : 'Accept'}
+      </button>
+    `;
+    list.appendChild(card);
+  });
+}
+
+// ── START RIDE (Book / Accept) ──
+function startRide(otherId, otherName) {
+  activeRide = { otherId, otherName };
+
+  if (currentRole === 'driver') {
+    socket.emit('ride:accept', { customerId: otherId, driverId: socket.id, eta: '5 min' });
+  }
+
+  // Open chat
+  document.getElementById('chat-box').style.display = 'flex';
+  document.getElementById('chat-with').textContent  = otherName;
+  document.getElementById('status-text').textContent = `Ride with ${otherName} started!`;
+  document.getElementById('nearby-list').innerHTML   = '';
+}
+
+// ── SOCKET EVENTS ──
+
+// Drivers list updated
+socket.on('drivers:updated', (drivers) => {
+  if (currentRole === 'customer') renderList(drivers, 'driver');
+});
+
+// Customers list updated
+socket.on('customers:updated', (customers) => {
+  if (currentRole === 'driver') renderList(customers, 'customer');
+});
+
+// Ride accepted (customer receives)
+socket.on('ride:accepted', (data) => {
+  document.getElementById('status-text').textContent =
+    `✅ ${data.driverName} accepted! ETA: ${data.eta}`;
+  document.getElementById('chat-box').style.display = 'flex';
+  document.getElementById('chat-with').textContent  = data.driverName;
+});
+
+// New chat message received
+socket.on('chat:newMessage', (data) => {
+  appendMessage(data.message, 'received', data.senderName);
+});
+
+// Ride completed
+socket.on('ride:completed', () => {
+  document.getElementById('status-text').textContent = '🏁 Ride completed! Thank you.';
+  document.getElementById('chat-box').style.display  = 'none';
+  activeRide = null;
+  isActive   = false;
+  document.getElementById('action-btn').textContent = currentRole === 'driver' ? '🟢 Go Online' : '🔍 Find a Ride';
+  document.getElementById('action-btn').className   = 'action-btn btn-go';
+});
+
+// ── SEND CHAT MESSAGE ──
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const msg   = input.value.trim();
+  if (!msg || !activeRide) return;
+  socket.emit('chat:message', {
+    receiverId: activeRide.otherId,
+    senderName: currentName,
+    message: msg
+  });
+  appendMessage(msg, 'sent');
+  input.value = '';
+}
+
+// Allow Enter key to send
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendMessage();
+});
+
+// ── APPEND MESSAGE TO CHAT ──
+function appendMessage(msg, type, senderName = '') {
+  const box  = document.getElementById('chat-messages');
+  const div  = document.createElement('div');
+  div.className = `msg msg-${type}`;
+  div.textContent = type === 'received' ? `${senderName}: ${msg}` : msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+</script>
+
+</body>
+</html>
