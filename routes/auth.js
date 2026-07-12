@@ -4,18 +4,28 @@ const router  = express.Router();
 const User    = require('../models/User');
 
 // ─── SAVE USER AFTER FIREBASE LOGIN ─────────────────────────
-// Called from frontend after Google/Email login succeeds
 router.post('/save-user', async (req, res) => {
   try {
-    const { firebaseUid, name, email, role, vehicle } = req.body;
+    const { 
+      firebaseUid, 
+      name, 
+      email, 
+      phone, 
+      role, 
+      vehicle, 
+      profileComplete 
+    } = req.body;
 
     // Check if user already exists
     let user = await User.findOne({ firebaseUid });
 
     if (user) {
-      // User exists → update last seen
-      user.name  = name  || user.name;
-      user.email = email || user.email;
+      // User exists → update all fields
+      user.name    = name    || user.name;
+      user.email   = email   || user.email;
+      user.phone   = phone   || user.phone;
+      user.role    = role    || user.role;
+      user.vehicle = vehicle || user.vehicle;
       await user.save();
 
       return res.json({
@@ -30,8 +40,10 @@ router.post('/save-user', async (req, res) => {
       firebaseUid,
       name,
       email,
-      role: role || 'customer',
-      vehicle: vehicle || {}
+      phone:          phone   || '',
+      role:           role    || 'customer',
+      vehicle:        vehicle || {},
+      profileComplete: profileComplete || false
     });
 
     await user.save();

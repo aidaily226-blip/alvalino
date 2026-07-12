@@ -401,21 +401,25 @@
   let currentUser    = null;
 
   // ── CHECK IF ALREADY LOGGED IN ──
-  onAuthStateChanged(auth, async (user) => {
+onAuthStateChanged(auth, async (user) => {
     if (user) {
       currentUser = user;
-      // Check if user has role saved
-      const savedRole = localStorage.getItem(`role_${user.uid}`);
-      if (savedRole) {
-        // Already has role → go to app
+      // Check if profile is complete
+      const response = await fetch(`/api/auth/get-user/${user.uid}`);
+      const data     = await response.json();
+
+      if (data.success && data.user.phone) {
+        // Profile complete → go to app
+        localStorage.setItem(`role_${user.uid}`, data.user.role);
+        localStorage.setItem(`name_${user.uid}`, data.user.name);
+        localStorage.setItem(`phone_${user.uid}`, data.user.phone);
         window.location.href = '/';
       } else {
-        // New user → show role selection
-        showRoleSelection();
+        // New user → go to profile setup
+        window.location.href = '/profile';
       }
     }
   });
-
   // ── GOOGLE LOGIN ──
   window.loginWithGoogle = async () => {
     showLoading(true);

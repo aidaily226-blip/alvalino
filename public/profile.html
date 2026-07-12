@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Alvalino — Setup Profile</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #0a0a1a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 24px;
+      padding: 32px;
+      width: 100%;
+      max-width: 420px;
+    }
+    .logo { text-align: center; margin-bottom: 6px; }
+    .logo h1 { font-size: 28px; font-weight: 800; color: #0a0a1a; }
+    .logo h1 span { color: #ff6b00; }
+    .subtitle { text-align: center; font-size: 13px; color: #888; margin-bottom: 24px; }
+    .step-title { font-size: 18px; font-weight: 700; color: #0a0a1a; margin-bottom: 4px; }
+    .step-sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+
+    .input-group { margin-bottom: 14px; }
+    .input-group label { font-size: 13px; font-weight: 600; color: #555; display: block; margin-bottom: 6px; }
+    .input-group input, .input-group select {
+      width: 100%; padding: 13px 16px;
+      border-radius: 12px; border: 1.5px solid #e0e0e0;
+      font-size: 14px; outline: none; transition: border 0.2s;
+      background: white;
+    }
+    .input-group input:focus, .input-group select:focus { border-color: #ff6b00; }
+
+    .role-buttons { display: flex; gap: 12px; margin-bottom: 20px; }
+    .role-btn {
+      flex: 1; padding: 16px 12px;
+      border-radius: 14px; border: 2px solid #e0e0e0;
+      background: white; cursor: pointer;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 6px; transition: all 0.2s;
+    }
+    .role-btn .icon { font-size: 28px; }
+    .role-btn .label { font-size: 13px; font-weight: 700; color: #0a0a1a; }
+    .role-btn.selected-customer { border-color: #1565c0; background: #e8f4fd; }
+    .role-btn.selected-driver { border-color: #2e7d32; background: #e8f5e9; }
+
+    .driver-fields { display: none; }
+
+    .btn-primary {
+      width: 100%; padding: 14px;
+      border-radius: 14px; border: none;
+      background: #0a0a1a; color: white;
+      font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: all 0.2s; margin-top: 6px;
+    }
+    .btn-primary:hover { background: #1a1a3e; }
+    .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+
+    .error-msg {
+      background: #fff0f0; border: 1px solid #ffcccc;
+      color: #cc0000; padding: 10px 14px;
+      border-radius: 10px; font-size: 13px;
+      margin-bottom: 14px; display: none;
+    }
+    .loading { text-align: center; padding: 10px; color: #888; font-size: 13px; display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="logo"><h1>Alval<span>ino</span></h1></div>
+  <div class="subtitle">Apna wala ride 🚗</div>
+
+  <div class="step-title">Complete your profile</div>
+  <div class="step-sub">Fill in your details to get started</div>
+
+  <div class="error-msg" id="error-msg"></div>
+  <div class="loading" id="loading">Saving your profile...</div>
+
+  <!-- Name -->
+  <div class="input-group">
+    <label>Full Name</label>
+    <input type="text" id="name" placeholder="Enter your full name"/>
+  </div>
+
+  <!-- Phone -->
+  <div class="input-group">
+    <label>Phone Number</label>
+    <input type="tel" id="phone" placeholder="+91 98765 43210" maxlength="13"/>
+  </div>
+
+  <!-- Role -->
+  <div class="input-group">
+    <label>I want to</label>
+  </div>
+  <div class="role-buttons">
+    <button class="role-btn" id="btn-customer" onclick="selectRole('customer')">
+      <span class="icon">🧍</span>
+      <span class="label">Take Rides</span>
+    </button>
+    <button class="role-btn" id="btn-driver" onclick="selectRole('driver')">
+      <span class="icon">🚗</span>
+      <span class="label">Drive & Earn</span>
+    </button>
+  </div>
+
+  <!-- Driver fields -->
+  <div class="driver-fields" id="driver-fields">
+    <div class="input-group">
+      <label>Vehicle Type</label>
+      <select id="vehicle-type">
+        <option value="">Select vehicle type</option>
+        <option value="Car">Car</option>
+        <option value="Auto">Auto Rickshaw</option>
+        <option value="Bike">Bike</option>
+        <option value="SUV">SUV</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label>Vehicle Name</label>
+      <input type="text" id="vehicle-name" placeholder="e.g. Swift Dzire"/>
+    </div>
+    <div class="input-group">
+      <label>Vehicle Number</label>
+      <input type="text" id="vehicle-number" placeholder="e.g. DL01AB1234"/>
+    </div>
+    <div class="input-group">
+      <label>Vehicle Color</label>
+      <input type="text" id="vehicle-color" placeholder="e.g. White"/>
+    </div>
+  </div>
+
+  <button class="btn-primary" id="save-btn" onclick="saveProfile()">
+    Save & Continue →
+  </button>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDRE2Hff0hyDVZXUPQDx_WfTz9-MeFCKls",
+    authDomain: "alvalino-a6a06.firebaseapp.com",
+    projectId: "alvalino-a6a06",
+    storageBucket: "alvalino-a6a06.firebasestorage.app",
+    messagingSenderId: "140839606859",
+    appId: "1:140839606859:web:dde7f68f65bd2752404bce"
+  };
+
+  const app  = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+
+  let currentUser = null;
+  let selectedRole = null;
+
+  // Check login
+  onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      window.location.href = '/login';
+      return;
+    }
+    currentUser = user;
+    // Pre fill name from Google
+    document.getElementById('name').value = user.displayName || '';
+  });
+
+  // Select role
+  window.selectRole = (role) => {
+    selectedRole = role;
+    document.getElementById('btn-customer').className = 'role-btn';
+    document.getElementById('btn-driver').className   = 'role-btn';
+    document.getElementById(`btn-${role}`).className  = `role-btn selected-${role}`;
+    document.getElementById('driver-fields').style.display = role === 'driver' ? 'block' : 'none';
+  };
+
+  // Save profile
+  window.saveProfile = async () => {
+    const name   = document.getElementById('name').value.trim();
+    const phone  = document.getElementById('phone').value.trim();
+
+    if (!name)         { showError('Please enter your name'); return; }
+    if (!phone)        { showError('Please enter your phone number'); return; }
+    if (!selectedRole) { showError('Please select customer or driver'); return; }
+
+    if (selectedRole === 'driver') {
+      const vType   = document.getElementById('vehicle-type').value;
+      const vName   = document.getElementById('vehicle-name').value.trim();
+      const vNumber = document.getElementById('vehicle-number').value.trim();
+      if (!vType || !vName || !vNumber) {
+        showError('Please fill all vehicle details'); return;
+      }
+    }
+
+    showLoading(true);
+
+    try {
+      const vehicle = selectedRole === 'driver' ? {
+        type:   document.getElementById('vehicle-type').value,
+        name:   document.getElementById('vehicle-name').value.trim(),
+        number: document.getElementById('vehicle-number').value.trim().toUpperCase(),
+        color:  document.getElementById('vehicle-color').value.trim(),
+      } : {};
+
+      const response = await fetch('/api/auth/save-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firebaseUid: currentUser.uid,
+          name, phone,
+          email: currentUser.email,
+          role: selectedRole,
+          vehicle,
+          profileComplete: true
+        })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        // Save to localStorage
+        localStorage.setItem(`role_${currentUser.uid}`,    selectedRole);
+        localStorage.setItem(`name_${currentUser.uid}`,    name);
+        localStorage.setItem(`phone_${currentUser.uid}`,   phone);
+        if (selectedRole === 'driver') {
+          localStorage.setItem(`vehicle_${currentUser.uid}`, document.getElementById('vehicle-name').value.trim());
+          localStorage.setItem(`vehicleNo_${currentUser.uid}`, document.getElementById('vehicle-number').value.trim().toUpperCase());
+          localStorage.setItem(`vehicleType_${currentUser.uid}`, document.getElementById('vehicle-type').value);
+          localStorage.setItem(`vehicleColor_${currentUser.uid}`, document.getElementById('vehicle-color').value.trim());
+        }
+        window.location.href = '/';
+      } else {
+        showError('Error saving profile. Try again.');
+      }
+    } catch (err) {
+      showError('Network error. Try again.');
+    }
+    showLoading(false);
+  };
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent   = msg;
+    el.style.display = 'block';
+  }
+
+  function showLoading(show) {
+    document.getElementById('loading').style.display  = show ? 'block' : 'none';
+    document.getElementById('save-btn').disabled      = show;
+  }
+</script>
+</body>
+</html>
