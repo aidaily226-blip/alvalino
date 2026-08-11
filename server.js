@@ -15,7 +15,12 @@ mongoose.connect(process.env.MONGODB_URI)
 // ─── SETUP ──────────────────────────────────────────────────
 const app    = express();
 const server = http.createServer(app);
-const io     = socketio(server);
+const io     = socketio(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  }
+});
 
 // ─── MIDDLEWARE ──────────────────────────────────────────────
 app.use(express.json());
@@ -47,19 +52,21 @@ io.on('connection', (socket) => {
   // ── DRIVER GOES ONLINE ──
   socket.on('driver:goOnline', (driverData) => {
     activeDrivers[socket.id] = {
-      id:        socket.id,
-      name:      driverData.name,
-      phone:     driverData.phone,
-      vehicle:   driverData.vehicle,
-      vehicleNo: driverData.vehicleNo,
-      vehicleType: driverData.vehicleType,
+      id:           socket.id,
+      name:         driverData.name,
+      phone:        driverData.phone,
+      vehicle:      driverData.vehicle,
+      vehicleNo:    driverData.vehicleNo,
+      vehicleType:  driverData.vehicleType,
       vehicleColor: driverData.vehicleColor,
-      lat:       driverData.lat,
-      lng:       driverData.lng,
-      rating:    driverData.rating || 5.0,
-      available: true
+      lat:          driverData.lat,
+      lng:          driverData.lng,
+      rating:       driverData.rating || 5.0,
+      available:    true
     };
     console.log(`🚗 Driver online: ${driverData.name}`);
+
+    // Send updated drivers list to ALL
     io.emit('drivers:updated', Object.values(activeDrivers));
   });
 
@@ -93,7 +100,13 @@ io.on('connection', (socket) => {
       drop:   customerData.drop
     };
     console.log(`🧍 Customer needs ride: ${customerData.name}`);
+
+    // Send updated customers list to ALL drivers
     io.emit('customers:updated', Object.values(activeCustomers));
+
+    // ✅ KEY FIX: Send current active drivers immediately to THIS customer
+    socket.emit('drivers:updated', Object.values(activeDrivers));
+    console.log(`📋 Sent ${Object.keys(activeDrivers).length} drivers to customer`);
   });
 
   // ── CUSTOMER CANCELS ──
@@ -142,7 +155,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('call:ice-candidate', (data) => {
-    io.to(data.receiverId).emit('call:ice-candidate', { candidate: data.candidate });
+    io.to(data.receiverId).emit('call:ice-candidate', {
+      candidate: data.candidate
+    });
   });
 
   socket.on('call:end', (data) => {
