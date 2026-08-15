@@ -6,6 +6,7 @@ const http     = require('http');
 const socketio = require('socket.io');
 const path     = require('path');
 const mongoose = require('mongoose');
+const https    = require('https');
 
 // ─── MONGODB CONNECTION ──────────────────────────────────────
 mongoose.connect(process.env.MONGODB_URI)
@@ -19,7 +20,8 @@ const io     = socketio(server, {
   cors: {
     origin: '*',
     methods: ['GET', 'POST']
-  }
+  },
+  transports: ['websocket', 'polling'],
 });
 
 // ─── MIDDLEWARE ──────────────────────────────────────────────
@@ -41,6 +43,18 @@ app.get('/profile', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'profile.html'));
 });
 
+// ─── DEBUG ENDPOINT ─────────────────────────────────────────
+app.get('/status', (req, res) => {
+  res.json({
+    status: 'online',
+    activeDrivers:   Object.keys(activeDrivers).length,
+    activeCustomers: Object.keys(activeCustomers).length,
+    drivers:         Object.values(activeDrivers).map(d => ({
+      name: d.name, lat: d.lat, lng: d.lng
+    })),
+  });
+});
+
 // ─── ACTIVE USERS IN MEMORY ─────────────────────────────────
 const activeDrivers   = {};
 const activeCustomers = {};
@@ -48,6 +62,9 @@ const activeCustomers = {};
 // ─── SOCKET.IO ───────────────────────────────────────────────
 io.on('connection', (socket) => {
   console.log('✅ New user connected:', socket.id);
+
+  // Send current state to newly connected user
+  socket.emit('drivers:updated', Object.values(activeDrivers));
 
   // ── DRIVER GOES ONLINE ──
   socket.on('driver:goOnline', (driverData) => {
@@ -65,8 +82,7 @@ io.on('connection', (socket) => {
       available:    true
     };
     console.log(`🚗 Driver online: ${driverData.name}`);
-
-    // Send updated drivers list to ALL
+    console.log(`📊 Total drivers: ${Object.keys(activeDrivers).length}`);
     io.emit('drivers:updated', Object.values(activeDrivers));
   });
 
@@ -100,11 +116,10 @@ io.on('connection', (socket) => {
       drop:   customerData.drop
     };
     console.log(`🧍 Customer needs ride: ${customerData.name}`);
-
-    // Send updated customers list to ALL drivers
+    console.log(`📊 Total customers: ${Object.keys(activeCustomers).length}`);
     io.emit('customers:updated', Object.values(activeCustomers));
 
-    // ✅ KEY FIX: Send current active drivers immediately to THIS customer
+    // ✅ Send current drivers immediately to this customer
     socket.emit('drivers:updated', Object.values(activeDrivers));
     console.log(`📋 Sent ${Object.keys(activeDrivers).length} drivers to customer`);
   });
@@ -129,24 +144,28 @@ io.on('connection', (socket) => {
     });
   });
 
-  // ── WebRTC SIGNALING ──
+  // ── CALL SIGNALING ──
   socket.on('call:request', (data) => {
-    console.log(`📞 Call from ${data.callerName}`);
+    console.log(`📞 Call from ${data.callerName} to ${data.receiverId}`);
     io.to(data.receiverId).emit('call:incoming', {
-      callerId:   socket.id,
-      callerName: data.callerName,
-      callerRole: data.callerRole
+      callerId:    socket.id,
+      callerName:  data.callerName,
+      callerRole:  data.callerRole,
+      channelName: data.channelName
     });
   });
 
   socket.on('call:accepted', (data) => {
-    io.to(data.callerId).emit('call:accepted', { receiverId: socket.id });
+    console.log(`✅ Call accepted`);
+    io.to(data.callerId).emit('call:accepted', {
+      receiverId:  socket.id,
+      channelName: data.channelName
+    });
   });
 
   socket.on('call:offer', (data) => {
     io.to(data.receiverId).emit('call:offer', {
-      offer:    data.offer,
-      callerId: socket.id
+      offer: data.offer, callerId: socket.id
     });
   });
 
@@ -161,8 +180,8 @@ io.on('connection', (socket) => {
   });
 
   socket.on('call:end', (data) => {
-    io.to(data.receiverId).emit('call:ended');
     console.log(`📵 Call ended`);
+    io.to(data.receiverId).emit('call:ended');
   });
 
   socket.on('call:reject', (data) => {
@@ -185,6 +204,7 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     console.log('❌ User disconnected:', socket.id);
     if (activeDrivers[socket.id]) {
+      console.log(`🔴 Driver disconnected: ${activeDrivers[socket.id].name}`);
       delete activeDrivers[socket.id];
       io.emit('drivers:updated', Object.values(activeDrivers));
     }
@@ -193,8 +213,14 @@ io.on('connection', (socket) => {
       io.emit('customers:updated', Object.values(activeCustomers));
     }
   });
-
 });
+
+// ─── KEEP SERVER ALIVE ───────────────────────────────────────
+setInterval(() => {
+  https.get('https://alvalino.com/status', (res) => {
+    console.log('🔄 Server kept alive');
+  }).on('error', () => {});
+}, 14 * 60 * 1000);
 
 // ─── START SERVER ────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
