@@ -13,7 +13,6 @@
 
     /* TOP BAR */
     .topbar { background: #0a0a1a; color: white; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
-    .topbar-left { display: flex; align-items: center; gap: 10px; }
     .topbar h1 { font-size: 18px; font-weight: 800; }
     .topbar h1 span { color: #ff6b00; }
     .topbar-right { display: flex; align-items: center; gap: 10px; }
@@ -27,7 +26,7 @@
 
     /* BOTTOM PANEL */
     .bottom-panel { background: white; border-top: 1px solid #eee; display: flex; flex-direction: column; gap: 10px; padding: 14px; }
-    .status-text  { font-size: 13px; color: #666; text-align: center; }
+    .status-text { font-size: 13px; color: #666; text-align: center; }
 
     /* ACTION BUTTON */
     .action-btn { width: 100%; padding: 14px; border-radius: 14px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
@@ -37,17 +36,15 @@
     /* NEARBY LIST */
     .nearby-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
 
-    /* DRIVER/CUSTOMER CARD */
+    /* CARDS */
     .nearby-card { background: #f9f9f9; border: 1px solid #eee; border-radius: 14px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; animation: slideUp 0.3s ease; }
     @keyframes slideUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
     .card-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; }
     .avatar-green { background: #e8f5e9; color: #2e7d32; }
-    .avatar-blue  { background: #e8f4fd; color: #1565c0; }
     .card-info { flex: 1; min-width: 0; }
-    .card-name { font-size: 14px; font-weight: 700; color: #0a0a1a; }
+    .card-name    { font-size: 14px; font-weight: 700; color: #0a0a1a; }
     .card-vehicle { font-size: 12px; color: #555; margin-top: 2px; }
-    .card-phone { font-size: 11px; color: #888; margin-top: 1px; }
-    .card-dist { font-size: 12px; color: #888; margin-top: 2px; }
+    .card-dist    { font-size: 12px; color: #888; margin-top: 2px; }
 
     /* CALL BUTTONS */
     .call-buttons { display: flex; gap: 8px; margin-top: 8px; }
@@ -69,7 +66,7 @@
     .chat-input-row input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid #ddd; font-size: 13px; outline: none; }
     .chat-input-row button { padding: 9px 16px; border-radius: 10px; border: none; background: #0a0a1a; color: white; font-size: 13px; cursor: pointer; }
 
-    /* INCOMING CALL SCREEN */
+    /* INCOMING CALL */
     #call-screen { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.88); z-index: 999; flex-direction: column; align-items: center; justify-content: center; gap: 20px; color: white; }
     .call-avatar { width: 90px; height: 90px; border-radius: 50%; background: #2e7d32; display: flex; align-items: center; justify-content: center; font-size: 36px; border: 3px solid white; animation: callPulse 1.5s ease infinite; }
     @keyframes callPulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(46,125,50,0.5); } 50%{ box-shadow: 0 0 0 20px rgba(46,125,50,0); } }
@@ -90,19 +87,19 @@
     .active-call-timer { font-size: 12px; color: #aaa; }
     .active-call-btns  { display: flex; gap: 12px; }
 
-    .empty-msg { text-align: center; color: #aaa; font-size: 13px; padding: 12px 0; }
+    .empty-msg { text-align: center; color: #888; font-size: 13px; padding: 16px 0; }
+    .waiting-msg { text-align: center; color: #2e7d32; font-size: 13px; padding: 16px 0; font-weight: 600; }
   </style>
 </head>
 <body>
 
 <!-- TOP BAR -->
 <div class="topbar">
-  <div class="topbar-left">
-    <h1>Alval<span>ino</span></h1>
-  </div>
+  <h1>Alval<span>ino</span></h1>
   <div class="topbar-right">
     <span class="user-name" id="topbar-name">...</span>
     <span class="role-badge" id="topbar-role">...</span>
+    <button onclick="logoutUser()" style="background:#c62828;color:white;border:none;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Logout</button>
   </div>
 </div>
 
@@ -126,7 +123,7 @@
 <div class="bottom-panel">
   <div class="status-text" id="status-text">Tap the button to get started</div>
   <button class="action-btn btn-go" id="action-btn" onclick="toggleActive()">
-    🚗 Go Online
+    🔍 Find a Ride
   </button>
   <div class="nearby-list" id="nearby-list"></div>
 </div>
@@ -168,21 +165,21 @@
 
 <script>
 // ── CHECK LOGIN ──
-const allKeys   = Object.keys(localStorage);
-const roleKey   = allKeys.find(k => k.startsWith('role_'));
-const uid       = roleKey ? roleKey.replace('role_', '') : null;
+const allKeys = Object.keys(localStorage);
+const roleKey = allKeys.find(k => k.startsWith('role_'));
+const uid     = roleKey ? roleKey.replace('role_', '') : null;
 
 if (!uid || !localStorage.getItem(`phone_${uid}`)) {
   window.location.href = '/login';
 }
 
-const currentRole    = localStorage.getItem(`role_${uid}`)        || 'customer';
-const currentName    = localStorage.getItem(`name_${uid}`)         || 'User';
-const currentPhone   = localStorage.getItem(`phone_${uid}`)        || '';
-const currentVehicle = localStorage.getItem(`vehicle_${uid}`)      || '';
-const currentVehicleNo   = localStorage.getItem(`vehicleNo_${uid}`)    || '';
-const currentVehicleType = localStorage.getItem(`vehicleType_${uid}`)  || '';
-const currentVehicleColor= localStorage.getItem(`vehicleColor_${uid}`) || '';
+const currentRole         = localStorage.getItem(`role_${uid}`)         || 'customer';
+const currentName         = localStorage.getItem(`name_${uid}`)          || 'User';
+const currentPhone        = localStorage.getItem(`phone_${uid}`)         || '';
+const currentVehicle      = localStorage.getItem(`vehicle_${uid}`)       || '';
+const currentVehicleNo    = localStorage.getItem(`vehicleNo_${uid}`)     || '';
+const currentVehicleType  = localStorage.getItem(`vehicleType_${uid}`)   || '';
+const currentVehicleColor = localStorage.getItem(`vehicleColor_${uid}`)  || '';
 
 // ── TOPBAR ──
 document.getElementById('topbar-name').textContent = currentName;
@@ -197,14 +194,14 @@ document.getElementById('status-text').textContent = currentRole === 'driver'
 const socket = io();
 
 // ── STATE ──
-let isActive       = false;
-let myLat          = 28.6139;
-let myLng          = 77.2090;
+let isActive      = false;
+let myLat         = 28.6139;
+let myLng         = 77.2090;
 let map, myMarker;
-let nearbyMarkers  = {};
-let activeRide     = null;
+let nearbyMarkers = {};
+let activeRide    = null;
 
-// ── WEBRTC ──
+// ── WEBRTC STATE ──
 let localStream    = null;
 let peerConnection = null;
 let callerId       = null;
@@ -215,17 +212,7 @@ let callSeconds    = 0;
 const iceServers = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    {
-      urls: [
-        'turn:openrelay.metered.ca:80',
-        'turn:openrelay.metered.ca:80?transport=tcp',
-        'turn:openrelay.metered.ca:443',
-        'turn:openrelay.metered.ca:443?transport=tcp'
-      ],
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    }
+    { urls: 'stun:stun1.l.google.com:19302' }
   ]
 };
 
@@ -257,7 +244,7 @@ function getLocation() {
   }
 }
 
-// ── MY MARKER ──
+// ── MY MARKER ON MAP ──
 function updateMyMarker() {
   const color = currentRole === 'driver' ? '#2e7d32' : '#1565c0';
   const emoji = currentRole === 'driver' ? '🚗' : '🧍';
@@ -284,11 +271,10 @@ function toggleActive() {
   if (isActive) {
     btn.textContent = currentRole === 'driver' ? '🔴 Go Offline' : '❌ Cancel';
     btn.className   = 'action-btn btn-stop';
-    document.getElementById('status-text').textContent = currentRole === 'driver'
-      ? 'You are online — waiting for ride requests'
-      : 'Looking for drivers nearby...';
 
     if (currentRole === 'driver') {
+      document.getElementById('status-text').textContent = '🟢 You are online — customers can see and contact you';
+      document.getElementById('nearby-list').innerHTML   = '<div class="waiting-msg">🟢 Waiting for customers to contact you...</div>';
       socket.emit('driver:goOnline', {
         name:         currentName,
         phone:        currentPhone,
@@ -300,6 +286,7 @@ function toggleActive() {
         rating: 5.0
       });
     } else {
+      document.getElementById('status-text').textContent = 'Looking for drivers nearby...';
       socket.emit('customer:needRide', {
         name:   currentName,
         phone:  currentPhone,
@@ -309,12 +296,13 @@ function toggleActive() {
         drop:   'Destination'
       });
     }
+
   } else {
     btn.textContent = currentRole === 'driver' ? '🟢 Go Online' : '🔍 Find a Ride';
     btn.className   = 'action-btn btn-go';
-document.getElementById('status-text').textContent = currentRole === 'driver'
-  ? '🟢 You are online — customers can see and contact you'
-  : 'Looking for drivers nearby...';
+    document.getElementById('status-text').textContent = currentRole === 'driver'
+      ? 'Tap to go online'
+      : 'Tap to find a ride';
     document.getElementById('nearby-list').innerHTML = '';
     clearNearbyMarkers();
     if (currentRole === 'driver') socket.emit('driver:goOffline');
@@ -322,12 +310,12 @@ document.getElementById('status-text').textContent = currentRole === 'driver'
   }
 }
 
-// ── DISTANCE ──
+// ── DISTANCE (Haversine) ──
 function getDistance(lat1, lng1, lat2, lng2) {
   const R    = 6371;
   const dLat = (lat2-lat1) * Math.PI/180;
   const dLng = (lng2-lng1) * Math.PI/180;
-  const a    = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLng/2)**2;
+  const a    = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
   return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1);
 }
 
@@ -337,13 +325,11 @@ function clearNearbyMarkers() {
   nearbyMarkers = {};
 }
 
-// ── ADD NEARBY MARKER ──
-function addNearbyMarker(person, type) {
-  const color = type === 'driver' ? '#2e7d32' : '#1565c0';
-  const emoji = type === 'driver' ? '🚗' : '🧍';
-  const icon  = L.divIcon({
+// ── ADD MARKER ON MAP ──
+function addNearbyMarker(person) {
+  const icon = L.divIcon({
     className: '',
-    html: `<div style="background:${color};color:white;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.25)">${emoji}</div>`,
+    html: `<div style="background:#2e7d32;color:white;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.25)">🚗</div>`,
     iconSize: [32,32], iconAnchor: [16,16]
   });
   if (nearbyMarkers[person.id]) {
@@ -351,60 +337,49 @@ function addNearbyMarker(person, type) {
   } else {
     nearbyMarkers[person.id] = L.marker([person.lat, person.lng], { icon })
       .addTo(map)
-      .bindPopup(`<b>${person.name}</b>`);
+      .bindPopup(`<b>${person.name}</b><br>${person.vehicle || ''}`);
   }
 }
 
-// ── RENDER NEARBY LIST ──
-// ── RENDER NEARBY LIST ──
-function renderList(people, type) {
-  if (!isActive) return;
-
-  // Only customers see driver list
-  if (currentRole === 'driver') {
-    document.getElementById('nearby-list').innerHTML = 
-      `<div class="empty-msg">🟢 You are online — waiting for customers to contact you...</div>`;
-    return;
-  }
+// ── RENDER DRIVER LIST (customers only) ──
+function renderList(drivers) {
+  if (!isActive || currentRole !== 'customer') return;
 
   const list = document.getElementById('nearby-list');
   list.innerHTML = '';
   clearNearbyMarkers();
 
-  // Filter within 3km
-  const nearby = people.filter(p => {
-    const dist = getDistance(myLat, myLng, p.lat, p.lng);
-    return dist <= 3;
-  });
+  // Filter within 3km only
+  const nearby = drivers.filter(d => getDistance(myLat, myLng, d.lat, d.lng) <= 3);
 
   if (nearby.length === 0) {
-    list.innerHTML = `<div class="empty-msg">No drivers within 3 km right now...</div>`;
+    list.innerHTML = `<div class="empty-msg">No drivers within 3 km right now...<br>Please wait</div>`;
     return;
   }
 
-  nearby.forEach(person => {
-    const dist     = getDistance(myLat, myLng, person.lat, person.lng);
-    addNearbyMarker(person, type);
+  nearby.forEach(driver => {
+    const dist     = getDistance(myLat, myLng, driver.lat, driver.lng);
+    addNearbyMarker(driver);
 
     const card     = document.createElement('div');
     card.className = 'nearby-card';
-    const initials = person.name.split(' ').map(w=>w[0]).join('');
+    const initials = driver.name.split(' ').map(w=>w[0]).join('');
 
-    // Show driver card — NO phone number shown
+    // NO phone number shown — number hidden always
     card.innerHTML = `
       <div class="card-avatar avatar-green">${initials}</div>
       <div class="card-info">
-        <div class="card-name">${person.name}</div>
-        <div class="card-vehicle">🚗 ${person.vehicle || 'Vehicle'} · ${person.vehicleNo || ''}</div>
-        <div class="card-vehicle">🎨 ${person.vehicleColor || ''} ${person.vehicleType || ''}</div>
-        <div class="card-dist">📍 ${dist} km away · ⭐ ${person.rating || '5.0'}</div>
+        <div class="card-name">${driver.name}</div>
+        <div class="card-vehicle">🚗 ${driver.vehicle || 'Vehicle'} · ${driver.vehicleNo || ''}</div>
+        <div class="card-vehicle">🎨 ${driver.vehicleColor || ''} ${driver.vehicleType || ''}</div>
+        <div class="card-dist">📍 ${dist} km away · ⭐ ${driver.rating || '5.0'}</div>
         <div class="call-buttons">
-          <button class="btn-call btn-message" 
-            onclick="startChat('${person.id}','${person.name}')">
+          <button class="btn-call btn-message"
+            onclick="startChat('${driver.id}','${driver.name}')">
             💬 Message
           </button>
-          <button class="btn-call btn-call-now" 
-            onclick="callUser('${person.id}','${person.name}')">
+          <button class="btn-call btn-call-now"
+            onclick="callUser('${driver.id}','${driver.name}')">
             📞 Call Now
           </button>
         </div>
@@ -415,24 +390,25 @@ function renderList(people, type) {
 }
 
 // ── SOCKET EVENTS ──
+
 // Only customer gets driver list
 socket.on('drivers:updated', (drivers) => {
-  if (currentRole === 'customer') renderList(drivers, 'driver');
+  if (currentRole === 'customer') renderList(drivers);
 });
 
-// Driver does NOT get customer list — just waits
+// Driver does NOT get list — just status update
 socket.on('customers:updated', () => {
   if (currentRole === 'driver' && isActive) {
-    document.getElementById('status-text').textContent = 
-      '🟢 Online — waiting for customers to contact you';
+    document.getElementById('status-text').textContent =
+      '🟢 Online — customers can see and contact you';
   }
 });
 
 // ── CHAT ──
 function startChat(otherId, otherName) {
   activeRide = { otherId, otherName };
-  document.getElementById('chat-box').style.display  = 'flex';
-  document.getElementById('chat-with').textContent   = otherName;
+  document.getElementById('chat-box').style.display = 'flex';
+  document.getElementById('chat-with').textContent  = otherName;
 }
 
 function closeChat() {
@@ -501,6 +477,7 @@ async function callUser(receiverId, receiverName) {
   }
 }
 
+// ── INCOMING CALL ──
 socket.on('call:incoming', (data) => {
   callerId = data.callerId;
   document.getElementById('call-name').textContent   = data.callerName;
@@ -509,6 +486,7 @@ socket.on('call:incoming', (data) => {
   document.getElementById('call-screen').style.display = 'flex';
 });
 
+// ── ACCEPT CALL ──
 async function acceptCall() {
   try {
     localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -556,32 +534,41 @@ socket.on('call:ice-candidate', async (data) => {
   try { await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)); } catch(e) {}
 });
 
+// ── REJECT CALL ──
 function rejectCall() {
   socket.emit('call:reject', { callerId });
   document.getElementById('call-screen').style.display = 'none';
   callerId = null;
 }
 
-socket.on('call:rejected', () => { alert('Call was declined.'); endCall(); });
+socket.on('call:rejected', () => {
+  alert('Call was declined.');
+  endCall();
+});
 
+// ── END CALL ──
 function endCall() {
   if (peerConnection) { peerConnection.close(); peerConnection = null; }
   if (localStream)    { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
   if (callTimer)      { clearInterval(callTimer); callTimer = null; callSeconds = 0; }
   if (activeRide)     socket.emit('call:end', { receiverId: activeRide.otherId });
-  document.getElementById('active-call').style.display  = 'none';
-  document.getElementById('call-screen').style.display  = 'none';
+  document.getElementById('active-call').style.display = 'none';
+  document.getElementById('call-screen').style.display = 'none';
 }
 
 socket.on('call:ended', () => { endCall(); });
 
+// ── MUTE ──
 function toggleMute() {
   if (!localStream) return;
   isMuted = !isMuted;
   localStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
-  document.getElementById('mute-btn').innerHTML = isMuted ? '🔇<span>Unmute</span>' : '🎤<span>Mute</span>';
+  document.getElementById('mute-btn').innerHTML = isMuted
+    ? '🔇<span>Unmute</span>'
+    : '🎤<span>Mute</span>';
 }
 
+// ── ACTIVE CALL BAR ──
 function showActiveCall(name, otherId) {
   document.getElementById('active-call-name').textContent = `On call with ${name}`;
   document.getElementById('active-call').style.display    = 'flex';
@@ -589,6 +576,7 @@ function showActiveCall(name, otherId) {
   startCallTimer();
 }
 
+// ── CALL TIMER ──
 function startCallTimer() {
   if (callTimer) clearInterval(callTimer);
   callSeconds = 0;
@@ -600,7 +588,18 @@ function startCallTimer() {
   }, 1000);
 }
 
-// ── INIT ──
+// ── LOGOUT ──
+function logoutUser() {
+  if (!confirm('Are you sure you want to logout?')) return;
+  if (isActive) {
+    if (currentRole === 'driver') socket.emit('driver:goOffline');
+    else socket.emit('customer:cancel');
+  }
+  localStorage.clear();
+  window.location.href = '/login?logout=1';
+}
+
+// ── START ──
 initMap();
 getLocation();
 </script>
