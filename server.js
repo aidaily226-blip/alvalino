@@ -25,12 +25,18 @@ const io     = socketio(server, {
 });
 
 // ─── MIDDLEWARE ──────────────────────────────────────────────
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ─── ROUTES ─────────────────────────────────────────────────
 const authRoutes = require('./routes/auth');
 app.use('/api/auth', authRoutes);
+
+// ─── BLOG ───────────────────────────────────────────────────
+const blogApi   = require('./routes/blogApi');
+const blogPages = require('./routes/blogPages');
+app.use('/api/blog', blogApi);
+app.use('/', blogPages);
 
 // ─── PAGES ──────────────────────────────────────────────────
 app.get('/', (req, res) => {

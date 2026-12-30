@@ -12,6 +12,9 @@ const blogSchema = new mongoose.Schema({
   coverImage: { type: String, default: '' },
   published:  { type: Boolean, default: false },
   views:      { type: Number, default: 0 },
+  readTime:   { type: Number, default: 1 },
 }, { timestamps: true });
+
+blogSchema.index({ published: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Blog', blogSchema);
